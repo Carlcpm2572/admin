@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SUPREMEMODZVIP ADMIN PANEL</title>
+<style>
+body {
+  margin: 0;
+  font-family: 'Poppins', sans-serif;
+  background: radial-gradient(circle at top left, #0f2027, #203a43, #2c5364);
+  color: #fff;
+}
+header {
+  background: rgba(255,255,255,0.1);
+  padding: 15px;
+  text-align: center;
+  font-size: 24px;
+  letter-spacing: 1px;
+  font-weight: 600;
+  border-bottom: 1px solid rgba(255,255,255,0.2);
+}
+.dashboard {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px,1fr));
+  gap: 15px;
+  padding: 20px;
+}
+.card {
+  background: rgba(255,255,255,0.1);
+  border-radius: 16px;
+  padding: 20px;
+  text-align: center;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 0 8px rgba(0,0,0,0.3);
+}
+.card h3 { margin: 0; font-size: 18px; color: #9cf; }
+.card p { font-size: 22px; font-weight: bold; margin-top: 10px; }
+.container {
+  padding: 20px;
+}
+form {
+  background: rgba(255,255,255,0.1);
+  padding: 20px;
+  border-radius: 16px;
+  backdrop-filter: blur(6px);
+}
+form input, form button {
+  width: 100%;
+  padding: 10px;
+  margin: 8px 0;
+  border-radius: 8px;
+  border: none;
+  outline: none;
+}
+form input {
+  background: rgba(255,255,255,0.15);
+  color: #fff;
+}
+form button {
+  background: #2196f3;
+  color: white;
+  cursor: pointer;
+  font-weight: 600;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 20px;
+}
+th, td {
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+  padding: 10px;
+  text-align: center;
+}
+button.action {
+  background: #ff4081;
+  border: none;
+  color: white;
+  padding: 5px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+button.action.block { background: #ffa726; }
+.status {
+  text-align: center;
+  margin-top: 10px;
+}
+</style>
+</head>
+<body>
+<header>CRISHCPMDEVXDZVIP — ADMIN DASHBOARD</header>
+
+<div class="dashboard">
+  <div class="card"><h3>Total Keys</h3><p id="totalKeys">0</p></div>
+  <div class="card"><h3>Active Keys</h3><p id="activeKeys">0</p></div>
+  <div class="card"><h3>Total Balance</h3><p id="totalBalance">0</p></div>
+</div>
+
+<div class="container">
+  <form id="addKeyForm">
+    <h2>Add New Access Key</h2>
+    <input type="text" id="newKey" placeholder="Access Key" required />
+    <input type="number" id="balance" placeholder="Balance (e.g. 500)" required />
+    <input type="date" id="expiry" />
+    <button type="submit">Add Key</button>
+    <p id="status" class="status"></p>
+  </form>
+
+  <table>
+    <thead>
+      <tr><th>Key</th><th>Balance</th><th>Expiry</th><th>Status</th><th>Actions</th></tr>
+    </thead>
+    <tbody id="keyTable"></tbody>
+  </table>
+</div>
+
+<script>
+const BIN_ID = "68fffdb0ae596e708f317d6e";
+const MASTER_KEY = "$2a$10$qGhpOw4TrhqQqdaOEVsfx.//xeP1yrNELVuUVnGLVinijLbAdNO62";
+const BASE_URL = `https://api.jsonbin.io/v3/b/68fffdb0ae596e708f317d6e`;
+let keys = [];
+
+/* Load Keys */
+async function loadKeys() {
+  try {
+    const res = await fetch(BASE_URL, { headers: { "X-Master-Key": MASTER_KEY }});
+    const data = await res.json();
+    keys = data.record.keys || [];
+    renderKeys();
+  } catch (e) {
+    console.error(e);
+    document.getElementById("status").textContent = "Error loading keys.";
+  }
+}
+
+/* Render Keys to Table + Dashboard */
+function renderKeys() {
+  const tbody = document.getElementById("keyTable");
+  tbody.innerHTML = "";
+  let active = 0, totalBalance = 0;
+
+  keys.forEach((k, idx) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${k.key}</td>
+      <td>${k.balance || 0}</td>
+      <td>${k.expiry || 'None'}</td>
+      <td>${k.blocked ? '❌ Blocked' : '✅ Active'}</td>
+      <td>
+        <button class="action block" onclick="toggleBlock(${idx})">${k.blocked ? 'Unblock' : 'Block'}</button>
+        <button class="action" onclick="deleteKey(${idx})">Delete</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+    if (!k.blocked) active++;
+    totalBalance += Number(k.balance || 0);
+  });
+
+  document.getElementById("totalKeys").textContent = keys.length;
+  document.getElementById("activeKeys").textContent = active;
+  document.getElementById("totalBalance").textContent = totalBalance;
+}
+
+/* Add Key */
+document.getElementById("addKeyForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const key = document.getElementById("newKey").value.trim();
+  const balance = parseInt(document.getElementById("balance").value) || 0;
+  const expiry = document.getElementById("expiry").value || "None";
+  if (!key) return alert("Enter a valid key");
+
+  keys.push({ key, balance, expiry, blocked: false });
+  await saveKeys();
+  document.getElementById("status").textContent = "✅ Key added!";
+  e.target.reset();
+  renderKeys();
+});
+
+/* Block/Unblock */
+async function toggleBlock(index) {
+  keys[index].blocked = !keys[index].blocked;
+  await saveKeys();
+  renderKeys();
+}
+
+/* Delete */
+async function deleteKey(index) {
+  if (!confirm("Delete this key?")) return;
+  keys.splice(index, 1);
+  await saveKeys();
+  renderKeys();
+}
+
+/* Save to JSONBin */
+async function saveKeys() {
+  await fetch(BASE_URL, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Master-Key": MASTER_KEY
+    },
+    body: JSON.stringify({ keys })
+  });
+}
+
+/* Auto-refresh every 15s */
+setInterval(loadKeys, 15000);
+loadKeys();
+</script>
+</body>
+</html>
